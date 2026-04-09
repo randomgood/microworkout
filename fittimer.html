@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="FitTimer">
+<meta name="theme-color" content="#0a0a12">
+<link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect fill='%230a0a12' width='100' height='100' rx='20'/><text y='68' x='50' text-anchor='middle' font-size='55'>⚡</text></svg>">
+<title>FitTimer</title>
+<link rel="manifest" href="data:application/json;base64,eyJuYW1lIjoiRml0VGltZXIiLCJzaG9ydF9uYW1lIjoiRml0VGltZXIiLCJzdGFydF91cmwiOiIuIiwiZGlzcGxheSI6InN0YW5kYWxvbmUiLCJiYWNrZ3JvdW5kX2NvbG9yIjoiIzBhMGExMiIsInRoZW1lX2NvbG9yIjoiIzBhMGExMiJ9">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{font-family:'Courier New',monospace;background:#0a0a12;color:#f0f0f0;min-height:100vh;min-height:100dvh;overflow-x:hidden;-webkit-user-select:none;user-select:none}
+button{font-family:'Courier New',monospace;cursor:pointer;border:none;outline:none;-webkit-appearance:none}
+.screen{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;padding-top:max(20px,env(safe-area-inset-top));padding-bottom:max(20px,env(safe-area-inset-bottom));transition:background .6s ease}
+.hidden{display:none!important}
+.pill{font-size:10px;padding:3px 8px;border-radius:10px;background:rgba(255,255,255,.06);color:#bbb;letter-spacing:1px;display:inline-block}
+.topbar{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:12px;padding-top:max(12px,env(safe-area-inset-top));z-index:10}
+.topbar button{background:rgba(255,255,255,.08);color:#aaa;display:flex;align-items:center;justify-content:center}
+.back-btn{width:38px;height:38px;border-radius:50%;font-size:18px}
+.splits-btn{height:38px;padding:0 14px;border-radius:10px;font-size:12px;letter-spacing:1px}
+.voice-btn{width:42px;height:42px;border-radius:50%;font-size:20px}
+.card{width:100%;max-width:340px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:20px;margin-bottom:16px;text-align:left;transition:background .2s,border-color .2s}
+.card:active{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.15)}
+.tag{font-size:10px;color:#aaa;background:rgba(255,255,255,.06);padding:3px 10px;border-radius:10px;letter-spacing:1px;display:inline-block;margin:2px}
+.time-box{background:rgba(255,255,255,.04);border-radius:10px;padding:14px 16px;max-width:300px;margin:0 auto 16px}
+.bar{display:flex;height:5px;border-radius:3px;overflow:hidden;margin-bottom:6px}
+.ring-wrap{position:relative}
+.ring-wrap svg{transform:rotate(-90deg)}
+.ring-center{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column}
+.dots{display:flex;justify-content:center;gap:8px;margin:8px 0 12px;flex-wrap:wrap}
+.dot{width:10px;height:10px;border-radius:50%;transition:background .3s}
+.controls{display:flex;justify-content:center;gap:16px}
+.controls button{color:#fff;padding:12px 32px;font-size:13px;font-weight:800;letter-spacing:2px;text-transform:uppercase}
+.splits-overlay{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:20;overflow-y:auto;padding:24px 16px}
+.splits-inner{max-width:360px;margin:0 auto}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+// ==================== DATA ====================
+const TEMPLATES={
+circuit:{id:"circuit",title:"15 MIN CIRCUIT",subtitle:"HIGH INTENSITY · FULL BODY · NO EQUIPMENT",emoji:"⚡",
+targets:[{area:"Full Body",icon:"💥"},{area:"Cardio",icon:"❤️‍🔥"},{area:"Strength",icon:"💪"}],
+warmup:{duration:120,exercises:[
+{name:"Jumping Jacks",reps:30,repLabel:"seconds",icon:"⭐"},
+{name:"Arm Circles",reps:20,repLabel:"seconds",icon:"🔄"},
+{name:"High Knees",reps:30,repLabel:"seconds",icon:"🦶"},
+{name:"Hip Circles",reps:20,repLabel:"seconds",icon:"🔃"},
+{name:"Leg Swings",reps:20,repLabel:"seconds",icon:"🦵"}],voiceIntro:"Warm up! 2 minutes."},
+exercises:[
+{name:"Squats",reps:15,repLabel:"reps",duration:40,icon:"🏋️"},
+{name:"Push-ups",reps:10,repLabel:"reps",duration:40,icon:"💪"},
+{name:"Mountain Climbers",reps:20,repLabel:"reps, 10 each side",duration:40,icon:"⛰️"},
+{name:"Reverse Lunges",reps:12,repLabel:"reps, 6 each side",duration:40,icon:"🦵"},
+{name:"Plank Hold",reps:30,repLabel:"seconds hold",duration:40,icon:"🧘"}],
+rounds:3,restBetween:20,restRound:60,
+colors:{work:"#FF5733",rest:"#2ECC71",warmup:"#F39C12",accent:"#3498DB"},
+bgWork:"linear-gradient(160deg,#1a0a0a,#2d0e0e 40%,#1a0a0a)",
+bgRest:"linear-gradient(160deg,#0a1a0e,#0e2d14 40%,#0a1a0e)",
+bgWarmup:"linear-gradient(160deg,#1a150a,#2d200e 40%,#1a150a)",
+bgIdle:"linear-gradient(160deg,#0a0a1a,#0e0e2d 40%,#0a0a1a)",
+btnBg:"#FF5733",btnRadius:"2px",btnShadow:"none",
+beepFreqs:[880,1100,1320],countdownFreqs:[660,770,880],voiceRate:1.15},
+
+sculpt:{id:"sculpt",title:"TONE & SCULPT",subtitle:"LOW INTENSITY · FAT BURN · NO EQUIPMENT",emoji:"✨",
+targets:[{area:"Belly",icon:"🎯"},{area:"Buttocks",icon:"🍑"},{area:"Thighs",icon:"🦵"}],
+warmup:{duration:90,exercises:[
+{name:"Gentle March",reps:20,repLabel:"seconds",icon:"🚶‍♀️"},
+{name:"Hip Circles",reps:15,repLabel:"seconds each direction",icon:"🔄"},
+{name:"Arm Swings",reps:15,repLabel:"seconds",icon:"🙆‍♀️"},
+{name:"Ankle Rolls",reps:10,repLabel:"seconds each foot",icon:"🦶"},
+{name:"Cat-Cow Stretch",reps:20,repLabel:"seconds",icon:"🐱"}],voiceIntro:"Warm up! 90 seconds. Nice and easy."},
+exercises:[
+{name:"Standing March",reps:30,repLabel:"seconds",duration:35,icon:"🚶‍♀️"},
+{name:"Glute Bridges",reps:15,repLabel:"reps",duration:35,icon:"🍑"},
+{name:"Side-Lying Leg Lifts",reps:12,repLabel:"reps each side",duration:35,icon:"🦵"},
+{name:"Donkey Kicks",reps:12,repLabel:"reps each side",duration:35,icon:"🐴"},
+{name:"Flutter Kicks",reps:20,repLabel:"reps",duration:35,icon:"🦋"},
+{name:"Sumo Squat Pulses",reps:15,repLabel:"reps",duration:35,icon:"🧘‍♀️"},
+{name:"Dead Bug",reps:10,repLabel:"reps each side",duration:35,icon:"🐛"},
+{name:"Fire Hydrants",reps:12,repLabel:"reps each side",duration:35,icon:"🔥"}],
+rounds:2,restBetween:25,restRound:45,
+colors:{work:"#E88DB4",rest:"#7ECEC1",warmup:"#F2C572",accent:"#A8B4E0"},
+bgWork:"linear-gradient(160deg,#1a0d14,#2d1220 40%,#1a0d14)",
+bgRest:"linear-gradient(160deg,#0d1a17,#122d26 40%,#0d1a17)",
+bgWarmup:"linear-gradient(160deg,#1a170d,#2d2512 40%,#1a170d)",
+bgIdle:"linear-gradient(160deg,#0f0d1a,#18142d 40%,#0f0d1a)",
+btnBg:"linear-gradient(135deg,#E88DB4,#D46A97)",btnRadius:"24px",btnShadow:"0 4px 20px rgba(232,141,180,.3)",
+beepFreqs:[523,659,784],countdownFreqs:[523,587,659],voiceRate:1.1}
+};
+
+// ==================== HELPERS ====================
+function calcTimes(t){
+  const w=t.warmup.duration,n=t.exercises.length;
+  const rw=t.exercises.reduce((s,e)=>s+e.duration,0);
+  const rr=(n-1)*t.restBetween;
+  const rt=rw+rr;
+  const all=rt*t.rounds+(t.rounds-1)*t.restRound;
+  return{warmupSec:w,oneRoundWork:rw,oneRoundRest:rr,oneRoundTotal:rt,allRoundsTotal:all,totalSec:w+all};
+}
+const fmt=s=>{const m=Math.floor(s/60),sc=s%60;return m+":"+String(sc).padStart(2,"0")};
+const fmtMin=s=>{const m=Math.floor(s/60),sc=s%60;return sc>0?m+"m "+sc+"s":m+"m"};
+const h=tag=>document.createElement(tag);
+const qs=sel=>document.querySelector(sel);
+
+// ==================== AUDIO ====================
+function doBeep(f=880,d=.15){try{const c=new(window.AudioContext||window.webkitAudioContext)(),o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=f;g.gain.value=.3;o.start();o.stop(c.currentTime+d)}catch(e){}}
+function doChime(freqs){try{const c=new(window.AudioContext||window.webkitAudioContext)();[0,.15,.3].forEach((dl,i)=>{const o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=freqs[i];g.gain.value=.25;o.type="sine";o.start(c.currentTime+dl);o.stop(c.currentTime+dl+.15)})}catch(e){}}
+
+// ==================== VOICE ====================
+let voiceOn=true;
+function speak(text,urgent,rate=1.15){
+  if(!voiceOn)return;
+  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.rate=urgent?rate:.95;u.pitch=1.05;u.volume=1;u.lang="en-US";speechSynthesis.speak(u)}catch(e){}
+}
+
+// ==================== STATE ====================
+let tpl=null,phase="home",round=1,exIdx=0,warmupExIdx=0,timeLeft=0,totalElapsed=0,paused=false;
+let currentExTime=0,currentRoundTime=0;
+let exSplits=[],roundSplits=[];
+let iv=null;
+
+// ==================== SVG RING ====================
+function ringSVG(pct,size,sw,color){
+  const r=(size-sw)/2,c=2*Math.PI*r,off=c*(1-pct);
+  return`<svg width="${size}" height="${size}" style="transform:rotate(-90deg)"><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="${sw}"/><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${color}" stroke-width="${sw}" stroke-dasharray="${c}" stroke-dashoffset="${off}" stroke-linecap="round" style="transition:stroke-dashoffset .4s ease"/></svg>`;
+}
+
+// ==================== RENDER ====================
+const app=qs("#app");
+
+function render(){
+  if(phase==="home") return renderHome();
+  if(phase==="idle") return renderIdle();
+  if(phase==="done") return renderDone();
+  if(phase==="splits") return renderSplits();
+  return renderActive();
+}
+
+function renderHome(){
+  let html=`<div class="screen" style="background:linear-gradient(160deg,#0a0a12,#12101e 40%,#0a0a12)">
+  <div style="font-size:40px;margin-bottom:8px">🏠</div>
+  <h1 style="font-size:20px;font-weight:800;letter-spacing:3px;text-transform:uppercase;margin-bottom:4px">WORKOUT TIMER</h1>
+  <p style="font-size:12px;color:#666;letter-spacing:1px;margin-bottom:32px">CHOOSE YOUR WORKOUT</p>`;
+
+  for(const k of Object.keys(TEMPLATES)){
+    const t=TEMPLATES[k],ti=calcTimes(t);
+    const wPct=(ti.warmupSec/ti.totalSec*100).toFixed(1);
+    const wkPct=(ti.oneRoundWork*t.rounds/ti.totalSec*100).toFixed(1);
+    const rPct=(100-parseFloat(wPct)-parseFloat(wkPct)).toFixed(1);
+    html+=`<button class="card" onclick="selectTpl('${k}')">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px">
+        <span style="font-size:28px">${t.emoji}</span>
+        <div style="flex:1"><div style="font-size:15px;font-weight:800;letter-spacing:2px;color:#fff">${t.title}</div>
+        <div style="font-size:10px;color:#777;letter-spacing:1px;margin-top:2px">${t.subtitle}</div></div>
+      </div>
+      <div style="text-align:center;margin:12px 0;padding:10px;background:rgba(255,255,255,.03);border-radius:8px">
+        <div style="font-size:28px;font-weight:800;color:#fff">${fmt(ti.totalSec)}</div>
+        <div style="font-size:10px;color:#666;letter-spacing:1px;margin-top:2px">TOTAL TIME</div>
+      </div>
+      <div class="bar"><div style="width:${wPct}%;background:${t.colors.warmup}"></div><div style="width:${wkPct}%;background:${t.colors.work}"></div><div style="width:${rPct}%;background:${t.colors.rest}"></div></div>
+      <div style="display:flex;justify-content:space-between;font-size:9px;margin-bottom:12px">
+        <span style="color:${t.colors.warmup}">Warm ${fmtMin(ti.warmupSec)}</span>
+        <span style="color:${t.colors.work}">Work ${fmtMin(ti.oneRoundWork*t.rounds)}</span>
+        <span style="color:${t.colors.rest}">Rest ${fmtMin(ti.totalSec-ti.warmupSec-ti.oneRoundWork*t.rounds)}</span>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        ${t.targets.map(tg=>`<span class="tag">${tg.icon} ${tg.area}</span>`).join("")}
+        <span class="tag">${t.rounds}R · ${t.exercises.length}EX</span>
+      </div>
+    </button>`;
+  }
+  html+=`</div>`;
+  app.innerHTML=html;
+}
+
+function renderIdle(){
+  const t=tpl,ti=calcTimes(t),EX=t.exercises;
+  const wPct=(ti.warmupSec/ti.totalSec*100).toFixed(1);
+  const wkPct=(ti.oneRoundWork*t.rounds/ti.totalSec*100).toFixed(1);
+  const rPct=(100-parseFloat(wPct)-parseFloat(wkPct)).toFixed(1);
+
+  let html=`<div class="screen" style="background:${t.bgIdle}">
+  <div class="topbar"><div style="display:flex;gap:8px"><button class="back-btn" onclick="goHome()">←</button></div>
+  <button class="voice-btn" onclick="toggleVoice()" style="color:${voiceOn?'#fff':'#555'}">${voiceOn?'🔊':'🔇'}</button></div>
+  <div style="text-align:center;margin-top:20px">
+    <div style="font-size:48px;margin-bottom:8px">${t.emoji}</div>
+    <h1 style="font-size:20px;font-weight:800;letter-spacing:3px;text-transform:uppercase;margin-bottom:4px;color:${t.colors.work}">${t.title}</h1>
+    <p style="font-size:11px;color:#777;margin-bottom:12px;letter-spacing:1px">${t.subtitle}</p>
+    <div style="display:flex;justify-content:center;gap:10px;margin-bottom:14px;flex-wrap:wrap">
+      ${t.targets.map(tg=>`<span class="tag">${tg.icon} ${tg.area}</span>`).join("")}
+    </div>
+    <div class="time-box">
+      <div style="font-size:32px;font-weight:800;color:#fff;margin-bottom:4px">${fmt(ti.totalSec)}</div>
+      <div style="font-size:10px;color:#666;letter-spacing:2px;margin-bottom:12px">ESTIMATED TOTAL</div>
+      <div class="bar"><div style="width:${wPct}%;background:${t.colors.warmup}"></div><div style="width:${wkPct}%;background:${t.colors.work}"></div><div style="width:${rPct}%;background:${t.colors.rest}"></div></div>
+      <div style="display:flex;justify-content:space-between;font-size:9px;margin-bottom:12px">
+        <span style="color:${t.colors.warmup}">Warm ${fmtMin(ti.warmupSec)}</span>
+        <span style="color:${t.colors.work}">Work ${fmtMin(ti.oneRoundWork*t.rounds)}</span>
+        <span style="color:${t.colors.rest}">Rest ${fmtMin(ti.totalSec-ti.warmupSec-ti.oneRoundWork*t.rounds)}</span>
+      </div>
+      <div style="display:flex;justify-content:space-around;padding-top:12px;border-top:1px solid rgba(255,255,255,.06)">
+        <div style="text-align:center"><div style="font-size:16px;font-weight:800;color:${t.colors.warmup}">${fmtMin(ti.warmupSec)}</div><div style="font-size:9px;color:#666;letter-spacing:1px;margin-top:2px">WARM-UP</div></div>
+        <div style="text-align:center"><div style="font-size:16px;font-weight:800;color:${t.colors.work}">${fmtMin(ti.oneRoundTotal)}</div><div style="font-size:9px;color:#666;letter-spacing:1px;margin-top:2px">PER ROUND</div></div>
+        <div style="text-align:center"><div style="font-size:16px;font-weight:800;color:${t.colors.rest}">${t.rounds}</div><div style="font-size:9px;color:#666;letter-spacing:1px;margin-top:2px">ROUNDS</div></div>
+      </div>
+    </div>
+    <div style="text-align:left;max-width:300px;margin:0 auto 8px">
+      <div style="display:flex;justify-content:space-between;margin-bottom:6px"><span style="font-size:11px;color:${t.colors.warmup};letter-spacing:2px;font-weight:800">WARM-UP</span><span style="font-size:10px;color:#555">${fmtMin(ti.warmupSec)}</span></div>
+      ${t.warmup.exercises.map(ex=>`<div style="display:flex;align-items:center;gap:10px;padding:5px 0"><span style="font-size:16px;width:24px;text-align:center">${ex.icon}</span><span style="font-size:12px;color:#999;flex:1">${ex.name}</span><span style="font-size:10px;color:#555">${ex.reps} ${ex.repLabel}</span></div>`).join("")}
+    </div>
+    <div style="text-align:left;max-width:300px;margin:0 auto 20px">
+      <div style="display:flex;justify-content:space-between;margin:12px 0 6px"><span style="font-size:11px;color:${t.colors.work};letter-spacing:2px;font-weight:800">WORKOUT × ${t.rounds}</span><span style="font-size:10px;color:#555">${fmtMin(ti.oneRoundTotal)} / round</span></div>
+      ${EX.map((ex,i)=>`<div style="display:flex;align-items:center;gap:10px;padding:6px 0;${i<EX.length-1?'border-bottom:1px solid rgba(255,255,255,.04)':''}"><span style="font-size:18px;width:26px;text-align:center">${ex.icon}</span><div style="flex:1"><div style="font-size:13px;font-weight:700">${ex.name}</div><div style="font-size:10px;color:#666">${ex.reps} ${ex.repLabel}</div></div><span style="font-size:10px;color:#555">${ex.duration}s</span></div>`).join("")}
+      <div style="display:flex;justify-content:space-between;padding:8px 0;margin-top:4px;border-top:1px solid rgba(255,255,255,.06)"><span style="font-size:10px;color:#888;letter-spacing:1px">Rest between exercises</span><span style="font-size:10px;color:${t.colors.rest}">${t.restBetween}s</span></div>
+      <div style="display:flex;justify-content:space-between;padding:4px 0"><span style="font-size:10px;color:#888;letter-spacing:1px">Rest between rounds</span><span style="font-size:10px;color:${t.colors.rest}">${t.restRound}s</span></div>
+    </div>
+    <button onclick="startWorkout()" style="background:${t.btnBg};color:#fff;padding:14px 48px;font-size:15px;font-weight:800;letter-spacing:3px;text-transform:uppercase;border-radius:${t.btnRadius};box-shadow:${t.btnShadow}">START</button>
+  </div></div>`;
+  app.innerHTML=html;
+}
+
+function renderActive(){
+  const t=tpl,EX=t.exercises;
+  const col=phase==="exercise"?t.colors.work:(phase==="rest"||phase==="roundRest")?t.colors.rest:phase==="warmup"?t.colors.warmup:t.colors.accent;
+  const bg=phase==="exercise"?t.bgWork:(phase==="rest"||phase==="roundRest")?t.bgRest:phase==="warmup"?t.bgWarmup:t.bgIdle;
+  const maxT=phase==="warmup"?t.warmup.duration:phase==="exercise"?(EX[exIdx]?.duration||35):phase==="rest"?t.restBetween:phase==="roundRest"?t.restRound:1;
+  const pct=timeLeft/maxT;
+
+  let info="";
+  if(phase==="warmup"){
+    const we=t.warmup.exercises[warmupExIdx];
+    info=`<div style="font-size:32px;margin:4px 0">${we?.icon||""}</div>
+    <h2 style="font-size:18px;font-weight:800;letter-spacing:1px">${we?.name||""}</h2>
+    <div style="display:flex;justify-content:center;gap:6px;margin-top:6px;flex-wrap:wrap">
+      <span class="pill">${we?.reps} ${we?.repLabel}</span>
+      <span class="pill" style="color:#888">${warmupExIdx+1} / ${t.warmup.exercises.length}</span>
+    </div>`;
+  } else if(phase==="exercise"){
+    const ex=EX[exIdx];
+    info=`<div style="font-size:36px;margin:4px 0">${ex.icon}</div>
+    <h2 style="font-size:20px;font-weight:800;letter-spacing:1px">${ex.name}</h2>
+    <div style="display:flex;justify-content:center;gap:8px;margin-top:6px;flex-wrap:wrap">
+      <span class="pill">${ex.reps} ${ex.repLabel}</span>
+      <span class="pill" style="color:${t.colors.warmup}">SPLIT ${fmt(currentExTime)}</span>
+    </div>`;
+  } else if(phase==="rest"){
+    const nx=EX[exIdx+1];
+    info=`<p style="font-size:14px;color:#aaa;margin:8px 0">Next: ${nx?.icon} ${nx?.name}</p>
+    <span class="pill">${nx?.reps} ${nx?.repLabel}</span>`;
+  } else if(phase==="roundRest"){
+    info=`<p style="font-size:14px;color:#aaa;margin:8px 0">Get ready for Round ${round+1}</p>`;
+  }
+
+  const roundBars=Array.from({length:t.rounds},(_,i)=>`<div style="width:36px;height:4px;border-radius:2px;background:${i+1<=round?col:'rgba(255,255,255,.1)'};transition:background .3s"></div>`).join("");
+
+  let dots="";
+  if(phase==="warmup"){
+    dots=t.warmup.exercises.map((_,i)=>`<div class="dot" style="background:${i<warmupExIdx?t.colors.warmup:i===warmupExIdx?'#fff':'rgba(255,255,255,.12)'}"></div>`).join("");
+  } else {
+    dots=EX.map((_,i)=>`<div class="dot" style="background:${i<exIdx?col:i===exIdx&&phase==='exercise'?'#fff':'rgba(255,255,255,.12)'}"></div>`).join("");
+  }
+
+  const phaseLabel=phase==="warmup"?"WARM UP":phase==="exercise"?"WORK":phase==="rest"?"REST":"ROUND REST";
+
+  let splits="";
+  if(phase!=="warmup"){
+    splits=`<div style="text-align:center"><div style="font-size:10px;color:#666;letter-spacing:1px">ROUND</div><div style="font-size:16px;font-weight:700;color:${t.colors.warmup}">${fmt(currentRoundTime)}</div></div><div style="width:1px;background:rgba(255,255,255,.1)"></div>`;
+  }
+  splits+=`<div style="text-align:center"><div style="font-size:10px;color:#666;letter-spacing:1px">TOTAL</div><div style="font-size:16px;font-weight:700;color:${t.colors.rest}">${fmt(totalElapsed)}</div></div>`;
+
+  app.innerHTML=`<div class="screen" style="background:${bg}">
+  <div class="topbar"><div style="display:flex;gap:8px"><button class="back-btn" onclick="resetTimer()">←</button><button class="splits-btn" onclick="showSplits()" style="border-radius:${t.btnRadius}">SPLITS</button></div>
+  <button class="voice-btn" onclick="toggleVoice()" style="color:${voiceOn?'#fff':'#555'}">${voiceOn?'🔊':'🔇'}</button></div>
+  <div style="text-align:center;width:100%;max-width:340px">
+    <div style="display:flex;justify-content:center;gap:8px;margin-bottom:6px">${roundBars}</div>
+    <p style="font-size:11px;color:#888;letter-spacing:2px;margin-bottom:16px">${phase==="warmup"?"WARM-UP":`ROUND ${round} / ${t.rounds}`}</p>
+    <div style="font-size:11px;font-weight:800;letter-spacing:3px;text-transform:uppercase;color:${col};margin-bottom:4px">${phaseLabel}</div>
+    ${info}
+    <div style="display:flex;justify-content:center;margin:16px 0">
+      <div class="ring-wrap">${ringSVG(pct,200,6,col)}<div class="ring-center">
+        <span style="font-size:52px;font-weight:800;color:#fff">${timeLeft}</span>
+        <span style="font-size:11px;color:#888;letter-spacing:1px">SEC</span>
+      </div></div>
+    </div>
+    <div class="dots">${dots}</div>
+    <div style="display:flex;justify-content:center;gap:16px;margin-bottom:16px">${splits}</div>
+    <div class="controls">
+      <button onclick="togglePause()" style="background:${paused?col:'rgba(255,255,255,.08)'};border-radius:${t.btnRadius}">${paused?"RESUME":"PAUSE"}</button>
+      <button onclick="resetTimer()" style="background:rgba(255,255,255,.05);color:#666;border-radius:${t.btnRadius}">STOP</button>
+    </div>
+  </div></div>`;
+}
+
+function renderDone(){
+  const t=tpl;
+  let roundRows=roundSplits.map(rs=>`<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.06)"><span style="font-size:12px;color:#aaa;letter-spacing:1px">ROUND ${rs.round}</span><span style="font-size:12px;font-weight:700;color:${t.colors.warmup}">${fmt(rs.time)}</span></div>`).join("");
+
+  app.innerHTML=`<div class="screen" style="background:${t.bgIdle}">
+  <div class="topbar"><div><button class="back-btn" onclick="goHome()">←</button></div>
+  <button class="voice-btn" onclick="toggleVoice()" style="color:${voiceOn?'#fff':'#555'}">${voiceOn?'🔊':'🔇'}</button></div>
+  <div style="text-align:center">
+    <div style="font-size:56px;margin-bottom:12px">🔥✨</div>
+    <h1 style="font-size:22px;font-weight:800;letter-spacing:3px;text-transform:uppercase;margin-bottom:8px;color:${t.colors.work}">COMPLETE!</h1>
+    <p style="font-size:36px;font-weight:800;color:${t.colors.rest};margin:12px 0">${fmt(totalElapsed)}</p>
+    <p style="font-size:12px;color:#888;letter-spacing:1px;margin-bottom:16px">TOTAL TIME</p>
+    <div style="max-width:280px;margin:0 auto 24px">${roundRows}</div>
+    <div style="display:flex;gap:12px;justify-content:center">
+      <button onclick="showSplits()" style="background:rgba(255,255,255,.08);color:#aaa;padding:12px 24px;font-size:13px;font-weight:700;letter-spacing:2px;text-transform:uppercase;border-radius:${t.btnRadius}">DETAILS</button>
+      <button onclick="phase='idle';render()" style="background:transparent;color:#888;border:1px solid #444;padding:12px 24px;font-size:13px;font-weight:700;letter-spacing:2px;text-transform:uppercase;border-radius:${t.btnRadius}">RESTART</button>
+    </div>
+  </div></div>`;
+}
+
+function renderSplits(){
+  const t=tpl,EX=t.exercises;
+  let content=`<div style="text-align:center;margin-bottom:24px;padding:16px;background:rgba(255,255,255,.04);border-radius:8px">
+    <div style="font-size:11px;color:#888;letter-spacing:2px;margin-bottom:4px">TOTAL WORKOUT</div>
+    <div style="font-size:32px;font-weight:800;color:${t.colors.rest}">${fmt(totalElapsed)}</div></div>`;
+  roundSplits.forEach(rs=>{
+    content+=`<div style="margin-bottom:20px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid rgba(255,255,255,.1)"><span style="font-size:13px;font-weight:800;color:${t.colors.work};letter-spacing:2px">ROUND ${rs.round}</span><span style="font-size:13px;font-weight:700;color:#fff">${fmt(rs.time)}</span></div>`;
+    rs.exercises.forEach((ex,ei)=>{
+      content+=`<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0 6px 12px"><div style="display:flex;align-items:center;gap:8px"><span style="font-size:16px">${EX[ei]?.icon||""}</span><span style="font-size:12px;color:#ccc">${ex.name}</span></div><span style="font-size:12px;font-weight:700;color:${t.colors.warmup}">${fmt(ex.time)}</span></div>`;
+    });
+    content+=`</div>`;
+  });
+  if(!roundSplits.length) content+=`<p style="color:#555;font-size:13px;text-align:center">No splits recorded yet.</p>`;
+
+  app.innerHTML=`<div class="splits-overlay"><div class="splits-inner">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+      <h2 style="font-size:16px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:#fff">SPLIT TIMES</h2>
+      <button onclick="closeSplits()" style="background:none;color:#888;font-size:24px">✕</button>
+    </div>${content}</div></div>`;
+}
+
+// ==================== ACTIONS ====================
+let prevPhase="";
+window.selectTpl=function(k){tpl=TEMPLATES[k];phase="idle";render()};
+window.goHome=function(){clearInterval(iv);speechSynthesis.cancel();tpl=null;phase="home";round=1;exIdx=0;warmupExIdx=0;timeLeft=0;totalElapsed=0;paused=false;exSplits=[];roundSplits=[];currentExTime=0;currentRoundTime=0;render()};
+window.toggleVoice=function(){voiceOn=!voiceOn;if(!voiceOn)speechSynthesis.cancel();render()};
+window.showSplits=function(){prevPhase=phase;phase="splits";render()};
+window.closeSplits=function(){phase=prevPhase||"idle";render()};
+
+window.startWorkout=function(){
+  phase="warmup";round=1;exIdx=0;warmupExIdx=0;
+  timeLeft=tpl.warmup.duration;totalElapsed=0;paused=false;
+  exSplits=[];roundSplits=[];currentExTime=0;currentRoundTime=0;
+  const w=tpl.warmup;
+  speak(`${w.voiceIntro} ${w.exercises[0].name}. ${w.exercises[0].reps} ${w.exercises[0].repLabel}.`,false,tpl.voiceRate);
+  render();startTick();
+};
+
+window.resetTimer=function(){clearInterval(iv);speechSynthesis.cancel();phase="idle";round=1;exIdx=0;warmupExIdx=0;timeLeft=0;totalElapsed=0;paused=false;render()};
+
+window.togglePause=function(){
+  if(paused){paused=false;speak("Resuming!",true,tpl.voiceRate);startTick();}
+  else{paused=true;clearInterval(iv);speak("Paused.",false,tpl.voiceRate);}
+  render();
+};
+
+function advance(){
+  const t=tpl,EX=t.exercises;
+  if(phase==="warmup"){
+    doChime(t.beepFreqs);phase="exercise";exIdx=0;timeLeft=EX[0].duration;currentExTime=0;
+    setTimeout(()=>speak(`Round 1. ${EX[0].name}. ${EX[0].reps} ${EX[0].repLabel}. Go!`,true,t.voiceRate),200);
+    return;
+  }
+  if(phase==="exercise"){
+    doChime(t.beepFreqs);
+    exSplits.push({name:EX[exIdx].name,time:currentExTime});currentExTime=0;
+    const next=exIdx+1;
+    if(next<EX.length){
+      phase="rest";timeLeft=t.restBetween;
+      setTimeout(()=>speak(`${EX[exIdx].name} done! Rest ${t.restBetween} seconds. Next: ${EX[next].name}, ${EX[next].reps} ${EX[next].repLabel}.`,false,t.voiceRate),200);
+    } else if(round<t.rounds){
+      roundSplits.push({round,time:currentRoundTime,exercises:[...exSplits]});exSplits=[];currentRoundTime=0;
+      phase="roundRest";timeLeft=t.restRound;
+      setTimeout(()=>speak(`Round ${round} complete! Rest ${t.restRound} seconds. Round ${round+1} coming up.`,false,t.voiceRate),200);
+    } else {
+      roundSplits.push({round,time:currentRoundTime,exercises:[...exSplits]});exSplits=[];currentRoundTime=0;
+      phase="done";clearInterval(iv);
+      setTimeout(()=>speak("Workout complete! Amazing job!",true,t.voiceRate),200);
+    }
+    return;
+  }
+  if(phase==="rest"){
+    doChime(t.beepFreqs);const next=exIdx+1;
+    phase="exercise";exIdx=next;timeLeft=EX[next].duration;currentExTime=0;
+    setTimeout(()=>speak(`${EX[next].name}. ${EX[next].reps} ${EX[next].repLabel}. Go!`,true,t.voiceRate),200);
+    return;
+  }
+  if(phase==="roundRest"){
+    doChime(t.beepFreqs);round++;exIdx=0;phase="exercise";timeLeft=EX[0].duration;currentExTime=0;currentRoundTime=0;
+    setTimeout(()=>speak(`Round ${round}! ${EX[0].name}. ${EX[0].reps} ${EX[0].repLabel}. Let's go!`,true,t.voiceRate),200);
+  }
+}
+
+function startTick(){
+  clearInterval(iv);
+  iv=setInterval(()=>{
+    if(paused)return;
+    timeLeft--;totalElapsed++;
+    if(phase==="exercise"){currentExTime++;currentRoundTime++;}
+    else if(phase==="rest"||phase==="roundRest"){currentRoundTime++;}
+
+    // Warmup exercise cycling
+    if(phase==="warmup"&&tpl){
+      const wExs=tpl.warmup.exercises,dur=tpl.warmup.duration;
+      const elapsed=dur-timeLeft,perEx=dur/wExs.length;
+      const idx=Math.min(Math.floor(elapsed/perEx),wExs.length-1);
+      if(idx!==warmupExIdx){warmupExIdx=idx;if(idx>0)speak(`${wExs[idx].name}. ${wExs[idx].reps} ${wExs[idx].repLabel}.`,false,tpl.voiceRate);}
+    }
+
+    if(timeLeft<=0){advance();render();return;}
+
+    // Countdown
+    if(timeLeft===3){doBeep(tpl.countdownFreqs[0],.1);speak("3",true,tpl.voiceRate);}
+    else if(timeLeft===2){doBeep(tpl.countdownFreqs[1],.1);speak("2",true,tpl.voiceRate);}
+    else if(timeLeft===1){doBeep(tpl.countdownFreqs[2],.1);speak("1",true,tpl.voiceRate);}
+
+    if(phase==="exercise"&&tpl){
+      const half=Math.floor(tpl.exercises[exIdx].duration/2)+1;
+      if(timeLeft===half)speak("Halfway! Keep going!",false,tpl.voiceRate);
+    }
+    if(phase==="roundRest"&&timeLeft===10)speak("10 seconds. Get ready!",false,tpl.voiceRate);
+
+    render();
+  },1000);
+}
+
+// ==================== INIT ====================
+render();
+
+// Wake lock to keep screen on during workout
+let wakeLock=null;
+async function requestWake(){try{wakeLock=await navigator.wakeLock.request("screen")}catch(e){}}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&phase!=="home"&&phase!=="idle"&&phase!=="done")requestWake()});
+
+// Service worker for offline
+if("serviceWorker"in navigator){
+  const sw=`self.addEventListener("install",e=>self.skipWaiting());self.addEventListener("activate",e=>self.clients.claim());self.addEventListener("fetch",e=>e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request))));`;
+  const blob=new Blob([sw],{type:"application/javascript"});
+  navigator.serviceWorker.register(URL.createObjectURL(blob)).catch(()=>{});
+}
+</script>
+</body>
+</html>
