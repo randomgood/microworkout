@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="FitTimer">
 <meta name="theme-color" content="#0a0a12">
 <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect fill='%230a0a12' width='100' height='100' rx='20'/><text y='68' x='50' text-anchor='middle' font-size='55'>⚡</text></svg>">
-<title>Microworkout</title>
+<title>FitTimer</title>
 <link rel="manifest" href="data:application/json;base64,eyJuYW1lIjoiRml0VGltZXIiLCJzaG9ydF9uYW1lIjoiRml0VGltZXIiLCJzdGFydF91cmwiOiIuIiwiZGlzcGxheSI6InN0YW5kYWxvbmUiLCJiYWNrZ3JvdW5kX2NvbG9yIjoiIzBhMGExMiIsInRoZW1lX2NvbG9yIjoiIzBhMGExMiJ9">
 <style>
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -20,7 +20,7 @@ button{font-family:'Courier New',monospace;cursor:pointer;border:none;outline:no
 .topbar{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:12px;padding-top:max(12px,env(safe-area-inset-top));z-index:10}
 .topbar button{background:rgba(255,255,255,.08);color:#aaa;display:flex;align-items:center;justify-content:center}
 .back-btn{width:38px;height:38px;border-radius:50%;font-size:18px}
-.splits-btn{height:38px;padding:0 14px;border-radius:10px;font-size:12px;letter-spacing:1px}
+.splits-btn,.hist-btn{height:38px;padding:0 14px;border-radius:10px;font-size:12px;letter-spacing:1px}
 .voice-btn{width:42px;height:42px;border-radius:50%;font-size:20px}
 .card{width:100%;max-width:340px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:20px;margin-bottom:16px;text-align:left;transition:background .2s,border-color .2s}
 .card:active{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.15)}
@@ -32,16 +32,26 @@ button{font-family:'Courier New',monospace;cursor:pointer;border:none;outline:no
 .ring-center{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column}
 .dots{display:flex;justify-content:center;gap:8px;margin:8px 0 12px;flex-wrap:wrap}
 .dot{width:10px;height:10px;border-radius:50%;transition:background .3s}
-.controls{display:flex;justify-content:center;gap:16px}
-.controls button{color:#fff;padding:12px 32px;font-size:13px;font-weight:800;letter-spacing:2px;text-transform:uppercase}
-.splits-overlay{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:20;overflow-y:auto;padding:24px 16px}
-.splits-inner{max-width:360px;margin:0 auto}
+.controls{display:flex;justify-content:center;gap:12px;flex-wrap:wrap}
+.controls button{color:#fff;padding:10px 24px;font-size:12px;font-weight:800;letter-spacing:2px;text-transform:uppercase}
+.splits-overlay,.history-overlay{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:20;overflow-y:auto;padding:24px 16px}
+.splits-inner,.history-inner{max-width:360px;margin:0 auto}
+.skip-btn{background:rgba(255,255,255,.06)!important;color:#888!important;padding:10px 20px!important;font-size:11px!important}
+
+/* Exercise figure container */
+.ex-fig{width:120px;height:120px;margin:8px auto;display:flex;align-items:center;justify-content:center}
+.ex-fig svg{overflow:visible}
+
+.side-indicator{display:inline-block;padding:4px 14px;border-radius:12px;font-size:12px;font-weight:800;letter-spacing:2px;margin-top:6px}
 </style>
 </head>
 <body>
 <div id="app"></div>
 <script>
 // ==================== DATA ====================
+// SVG stick figure animations - each shows actual human movement
+function exFigure(name,color){const c=color||"#fff",w=3,o=.9,S={"Standing March":`<svg viewBox="0 0 100 120" width="100" height="120"><circle cx="50" cy="16" r="8" fill="none" stroke="${c}" stroke-width="${w}" opacity="${o}"/><line x1="50" y1="24" x2="50" y2="60" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/><line x1="50" y1="38" x2="30" y2="52" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/><line x1="50" y1="38" x2="70" y2="52" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/><line x1="50" y1="60" x2="40" y2="90" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/><line x1="40" y1="90" x2="38" y2="110" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/><line x1="50" y1="60" x2="45" y2="80" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="x2" values="45;55;45" dur=".7s" repeatCount="indefinite"/><animate attributeName="y2" values="80;55;80" dur=".7s" repeatCount="indefinite"/></line><line x1="45" y1="80" x2="42" y2="110" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="x1" values="45;55;45" dur=".7s" repeatCount="indefinite"/><animate attributeName="y1" values="80;55;80" dur=".7s" repeatCount="indefinite"/><animate attributeName="x2" values="42;60;42" dur=".7s" repeatCount="indefinite"/><animate attributeName="y2" values="110;80;110" dur=".7s" repeatCount="indefinite"/></line></svg>`,"Squats":`<svg viewBox="0 0 100 120" width="100" height="120"><circle cx="50" cy="16" r="8" fill="none" stroke="${c}" stroke-width="${w}" opacity="${o}"><animate attributeName="cy" values="16;30;16" dur="1.2s" repeatCount="indefinite"/></circle><line x1="50" y1="24" x2="50" y2="58" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="y1" values="24;38;24" dur="1.2s" repeatCount="indefinite"/><animate attributeName="y2" values="58;62;58" dur="1.2s" repeatCount="indefinite"/></line><line x1="50" y1="36" x2="30" y2="48" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="y1" values="36;48;36" dur="1.2s" repeatCount="indefinite"/><animate attributeName="x2" values="30;25;30" dur="1.2s" repeatCount="indefinite"/></line><line x1="50" y1="36" x2="70" y2="48" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="y1" values="36;48;36" dur="1.2s" repeatCount="indefinite"/><animate attributeName="x2" values="70;75;70" dur="1.2s" repeatCount="indefinite"/></line><line x1="50" y1="58" x2="38" y2="85" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="y1" values="58;62;58" dur="1.2s" repeatCount="indefinite"/><animate attributeName="x2" values="38;32;38" dur="1.2s" repeatCount="indefinite"/><animate attributeName="y2" values="85;78;85" dur="1.2s" repeatCount="indefinite"/></line><line x1="38" y1="85" x2="36" y2="110" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="x1" values="38;32;38" dur="1.2s" repeatCount="indefinite"/><animate attributeName="y1" values="85;78;85" dur="1.2s" repeatCount="indefinite"/></line><line x1="50" y1="58" x2="62" y2="85" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="y1" values="58;62;58" dur="1.2s" repeatCount="indefinite"/><animate attributeName="x2" values="62;68;62" dur="1.2s" repeatCount="indefinite"/><animate attributeName="y2" values="85;78;85" dur="1.2s" repeatCount="indefinite"/></line><line x1="62" y1="85" x2="64" y2="110" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="x1" values="62;68;62" dur="1.2s" repeatCount="indefinite"/><animate attributeName="y1" values="85;78;85" dur="1.2s" repeatCount="indefinite"/></line></svg>`,"Push-ups":`<svg viewBox="0 0 120 80" width="120" height="80"><circle cx="95" cy="22" r="7" fill="none" stroke="${c}" stroke-width="${w}" opacity="${o}"><animate attributeName="cy" values="22;32;22" dur="1.4s" repeatCount="indefinite"/></circle><line x1="88" y1="26" x2="50" y2="35" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="y1" values="26;36;26" dur="1.4s" repeatCount="indefinite"/><animate attributeName="y2" values="35;45;35" dur="1.4s" repeatCount="indefinite"/></line><line x1="50" y1="35" x2="20" y2="38" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="y1" values="35;45;35" dur="1.4s" repeatCount="indefinite"/><animate attributeName="y2" values="38;48;38" dur="1.4s" repeatCount="indefinite"/></line><line x1="20" y1="38" x2="18" y2="65" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="y1" values="38;48;38" dur="1.4s" repeatCount="indefinite"/></line><line x1="88" y1="30" x2="82" y2="55" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="y1" values="30;40;30" dur="1.4s" repeatCount="indefinite"/></line><line x1="82" y1="55" x2="90" y2="65" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/></svg>`,"Mountain Climbers":`<svg viewBox="0 0 120 80" width="120" height="80"><circle cx="95" cy="25" r="7" fill="none" stroke="${c}" stroke-width="${w}" opacity="${o}"/><line x1="88" y1="28" x2="50" y2="38" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/><line x1="88" y1="32" x2="80" y2="55" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/><line x1="80" y1="55" x2="85" y2="65" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/><line x1="50" y1="38" x2="35" y2="60" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="x2" values="35;60;35" dur=".6s" repeatCount="indefinite"/><animate attributeName="y2" values="60;30;60" dur=".6s" repeatCount="indefinite"/></line><line x1="50" y1="38" x2="60" y2="30" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="x2" values="60;35;60" dur=".6s" repeatCount="indefinite"/><animate attributeName="y2" values="30;60;30" dur=".6s" repeatCount="indefinite"/></line><line x1="35" y1="60" x2="25" y2="65" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="x1" values="35;60;35" dur=".6s" repeatCount="indefinite"/><animate attributeName="y1" values="60;30;60" dur=".6s" repeatCount="indefinite"/></line></svg>`,"Reverse Lunges":`<svg viewBox="0 0 100 120" width="100" height="120"><circle cx="50" cy="14" r="8" fill="none" stroke="${c}" stroke-width="${w}" opacity="${o}"><animate attributeName="cy" values="14;22;14" dur="1.2s" repeatCount="indefinite"/></circle><line x1="50" y1="22" x2="50" y2="58" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="y1" values="22;30;22" dur="1.2s" repeatCount="indefinite"/></line><line x1="50" y1="36" x2="30" y2="48" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/><line x1="50" y1="36" x2="70" y2="48" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/><line x1="50" y1="58" x2="40" y2="82" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="y2" values="82;75;82" dur="1.2s" repeatCount="indefinite"/></line><line x1="40" y1="82" x2="38" y2="110" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="y1" values="82;75;82" dur="1.2s" repeatCount="indefinite"/></line><line x1="50" y1="58" x2="62" y2="85" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="x2" values="62;72;62" dur="1.2s" repeatCount="indefinite"/><animate attributeName="y2" values="85;92;85" dur="1.2s" repeatCount="indefinite"/></line><line x1="62" y1="85" x2="68" y2="110" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="x1" values="62;72;62" dur="1.2s" repeatCount="indefinite"/><animate attributeName="y1" values="85;92;85" dur="1.2s" repeatCount="indefinite"/><animate attributeName="x2" values="68;78;68" dur="1.2s" repeatCount="indefinite"/></line></svg>`,"Plank Hold":`<svg viewBox="0 0 120 70" width="120" height="70"><circle cx="100" cy="22" r="7" fill="none" stroke="${c}" stroke-width="${w}" opacity="${o}"/><line x1="93" y1="26" x2="50" y2="32" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="y2" values="32;34;32" dur="2s" repeatCount="indefinite"/></line><line x1="50" y1="32" x2="20" y2="35" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="y1" values="32;34;32" dur="2s" repeatCount="indefinite"/></line><line x1="20" y1="35" x2="18" y2="58" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/><line x1="93" y1="28" x2="90" y2="55" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/><line x1="90" y1="55" x2="95" y2="58" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/></svg>`,"Glute Bridges":`<svg viewBox="0 0 120 70" width="120" height="70"><circle cx="15" cy="35" r="7" fill="none" stroke="${c}" stroke-width="${w}" opacity="${o}"/><line x1="22" y1="35" x2="60" y2="38" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="y2" values="38;22;38" dur="1.4s" repeatCount="indefinite"/></line><line x1="60" y1="38" x2="80" y2="55" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="y1" values="38;22;38" dur="1.4s" repeatCount="indefinite"/><animate attributeName="y2" values="55;40;55" dur="1.4s" repeatCount="indefinite"/></line><line x1="80" y1="55" x2="85" y2="60" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="y1" values="55;40;55" dur="1.4s" repeatCount="indefinite"/></line><line x1="60" y1="38" x2="95" y2="55" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="y1" values="38;22;38" dur="1.4s" repeatCount="indefinite"/></line><line x1="95" y1="55" x2="100" y2="60" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/></svg>`,"Side-Lying Leg Lifts":`<svg viewBox="0 0 120 80" width="120" height="80"><circle cx="20" cy="40" r="7" fill="none" stroke="${c}" stroke-width="${w}" opacity="${o}"/><line x1="27" y1="40" x2="60" y2="42" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/><line x1="60" y1="42" x2="95" y2="55" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/><line x1="95" y1="55" x2="105" y2="55" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/><line x1="60" y1="42" x2="90" y2="38" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="y2" values="38;15;38" dur="1.3s" repeatCount="indefinite"/></line><line x1="90" y1="38" x2="102" y2="36" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="y1" values="38;15;38" dur="1.3s" repeatCount="indefinite"/><animate attributeName="y2" values="36;13;36" dur="1.3s" repeatCount="indefinite"/></line></svg>`,"Donkey Kicks":`<svg viewBox="0 0 120 80" width="120" height="80"><circle cx="30" cy="25" r="7" fill="none" stroke="${c}" stroke-width="${w}" opacity="${o}"/><line x1="37" y1="28" x2="60" y2="40" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/><line x1="30" y1="32" x2="25" y2="60" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/><line x1="25" y1="60" x2="22" y2="65" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/><line x1="60" y1="40" x2="55" y2="60" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/><line x1="55" y1="60" x2="52" y2="65" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/><line x1="60" y1="40" x2="85" y2="42" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="y2" values="42;18;42" dur="1s" repeatCount="indefinite"/></line><line x1="85" y1="42" x2="100" y2="44" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="y1" values="42;18;42" dur="1s" repeatCount="indefinite"/><animate attributeName="y2" values="44;12;44" dur="1s" repeatCount="indefinite"/></line></svg>`,"Flutter Kicks":`<svg viewBox="0 0 120 60" width="120" height="60"><circle cx="15" cy="30" r="7" fill="none" stroke="${c}" stroke-width="${w}" opacity="${o}"/><line x1="22" y1="30" x2="55" y2="30" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/><line x1="55" y1="30" x2="95" y2="25" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="y2" values="25;38;25" dur=".5s" repeatCount="indefinite"/></line><line x1="95" y1="25" x2="108" y2="22" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="y1" values="25;38;25" dur=".5s" repeatCount="indefinite"/><animate attributeName="y2" values="22;36;22" dur=".5s" repeatCount="indefinite"/></line><line x1="55" y1="30" x2="95" y2="35" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="y2" values="35;22;35" dur=".5s" repeatCount="indefinite"/></line><line x1="95" y1="35" x2="108" y2="38" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="y1" values="35;22;35" dur=".5s" repeatCount="indefinite"/><animate attributeName="y2" values="38;20;38" dur=".5s" repeatCount="indefinite"/></line></svg>`,"Sumo Squat Pulses":`<svg viewBox="0 0 100 120" width="100" height="120"><circle cx="50" cy="18" r="8" fill="none" stroke="${c}" stroke-width="${w}" opacity="${o}"><animate attributeName="cy" values="18;26;18" dur="1s" repeatCount="indefinite"/></circle><line x1="50" y1="26" x2="50" y2="55" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="y1" values="26;34;26" dur="1s" repeatCount="indefinite"/></line><line x1="50" y1="36" x2="28" y2="50" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/><line x1="50" y1="36" x2="72" y2="50" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/><line x1="50" y1="55" x2="28" y2="78" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="y2" values="78;72;78" dur="1s" repeatCount="indefinite"/></line><line x1="28" y1="78" x2="24" y2="110" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="y1" values="78;72;78" dur="1s" repeatCount="indefinite"/></line><line x1="50" y1="55" x2="72" y2="78" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="y2" values="78;72;78" dur="1s" repeatCount="indefinite"/></line><line x1="72" y1="78" x2="76" y2="110" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="y1" values="78;72;78" dur="1s" repeatCount="indefinite"/></line></svg>`,"Dead Bug":`<svg viewBox="0 0 120 70" width="120" height="70"><circle cx="60" cy="35" r="7" fill="none" stroke="${c}" stroke-width="${w}" opacity="${o}"/><line x1="53" y1="35" x2="20" y2="35" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/><line x1="67" y1="35" x2="100" y2="35" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/><line x1="20" y1="35" x2="10" y2="20" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="y2" values="20;38;20" dur="1.5s" repeatCount="indefinite"/></line><line x1="100" y1="35" x2="110" y2="15" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="y2" values="15;38;15" dur="1.5s" repeatCount="indefinite"/></line><line x1="20" y1="35" x2="8" y2="50" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="y2" values="50;35;50" dur="1.5s" repeatCount="indefinite"/></line><line x1="100" y1="35" x2="112" y2="55" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="y2" values="55;35;55" dur="1.5s" repeatCount="indefinite"/></line></svg>`,"Fire Hydrants":`<svg viewBox="0 0 120 80" width="120" height="80"><circle cx="30" cy="25" r="7" fill="none" stroke="${c}" stroke-width="${w}" opacity="${o}"/><line x1="37" y1="28" x2="65" y2="40" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/><line x1="30" y1="32" x2="25" y2="60" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/><line x1="25" y1="60" x2="22" y2="65" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/><line x1="65" y1="40" x2="60" y2="60" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/><line x1="60" y1="60" x2="57" y2="65" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/><line x1="65" y1="40" x2="85" y2="35" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="y2" values="35;12;35" dur="1.2s" repeatCount="indefinite"/></line><line x1="85" y1="35" x2="95" y2="50" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="y1" values="35;12;35" dur="1.2s" repeatCount="indefinite"/><animate attributeName="y2" values="50;28;50" dur="1.2s" repeatCount="indefinite"/></line></svg>`,"Jumping Jacks":`<svg viewBox="0 0 100 120" width="100" height="120"><circle cx="50" cy="14" r="8" fill="none" stroke="${c}" stroke-width="${w}" opacity="${o}"/><line x1="50" y1="22" x2="50" y2="60" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/><line x1="50" y1="34" x2="28" y2="42" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="x2" values="28;22;28" dur=".7s" repeatCount="indefinite"/><animate attributeName="y2" values="42;20;42" dur=".7s" repeatCount="indefinite"/></line><line x1="50" y1="34" x2="72" y2="42" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="x2" values="72;78;72" dur=".7s" repeatCount="indefinite"/><animate attributeName="y2" values="42;20;42" dur=".7s" repeatCount="indefinite"/></line><line x1="50" y1="60" x2="38" y2="95" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="x2" values="38;28;38" dur=".7s" repeatCount="indefinite"/></line><line x1="38" y1="95" x2="36" y2="112" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="x1" values="38;28;38" dur=".7s" repeatCount="indefinite"/><animate attributeName="x2" values="36;24;36" dur=".7s" repeatCount="indefinite"/></line><line x1="50" y1="60" x2="62" y2="95" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="x2" values="62;72;62" dur=".7s" repeatCount="indefinite"/></line><line x1="62" y1="95" x2="64" y2="112" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="x1" values="62;72;62" dur=".7s" repeatCount="indefinite"/><animate attributeName="x2" values="64;76;64" dur=".7s" repeatCount="indefinite"/></line></svg>`,"High Knees":`<svg viewBox="0 0 100 120" width="100" height="120"><circle cx="50" cy="14" r="8" fill="none" stroke="${c}" stroke-width="${w}" opacity="${o}"/><line x1="50" y1="22" x2="50" y2="58" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/><line x1="50" y1="34" x2="32" y2="46" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="y2" values="46;36;46" dur=".5s" repeatCount="indefinite"/></line><line x1="50" y1="34" x2="68" y2="46" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="y2" values="46;36;46" dur=".5s" begin=".25s" repeatCount="indefinite"/></line><line x1="50" y1="58" x2="42" y2="80" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="y2" values="80;52;80" dur=".5s" repeatCount="indefinite"/></line><line x1="42" y1="80" x2="40" y2="110" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="y1" values="80;52;80" dur=".5s" repeatCount="indefinite"/><animate attributeName="y2" values="110;82;110" dur=".5s" repeatCount="indefinite"/></line><line x1="50" y1="58" x2="58" y2="80" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="y2" values="80;52;80" dur=".5s" begin=".25s" repeatCount="indefinite"/></line><line x1="58" y1="80" x2="60" y2="110" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"><animate attributeName="y1" values="80;52;80" dur=".5s" begin=".25s" repeatCount="indefinite"/><animate attributeName="y2" values="110;82;110" dur=".5s" begin=".25s" repeatCount="indefinite"/></line></svg>`,"Arm Circles":`<svg viewBox="0 0 100 110" width="100" height="110"><circle cx="50" cy="16" r="8" fill="none" stroke="${c}" stroke-width="${w}" opacity="${o}"/><line x1="50" y1="24" x2="50" y2="65" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/><line x1="50" y1="65" x2="40" y2="95" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/><line x1="50" y1="65" x2="60" y2="95" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/><circle cx="30" cy="38" r="16" fill="none" stroke="${c}" stroke-width="1.5" opacity=".15" stroke-dasharray="4 4"/><circle cx="70" cy="38" r="16" fill="none" stroke="${c}" stroke-width="1.5" opacity=".15" stroke-dasharray="4 4"/><circle cx="30" cy="22" r="3" fill="${c}" opacity=".8"><animate attributeName="cx" values="30;14;30;46;30" dur="1.2s" repeatCount="indefinite"/><animate attributeName="cy" values="22;38;54;38;22" dur="1.2s" repeatCount="indefinite"/></circle><circle cx="70" cy="22" r="3" fill="${c}" opacity=".8"><animate attributeName="cx" values="70;54;70;86;70" dur="1.2s" repeatCount="indefinite"/><animate attributeName="cy" values="22;38;54;38;22" dur="1.2s" repeatCount="indefinite"/></circle></svg>`};S["Gentle March"]=S["Standing March"];S["Hip Circles"]=S["Arm Circles"];S["Arm Swings"]=S["Jumping Jacks"];S["Ankle Rolls"]=S["Standing March"];S["Cat-Cow Stretch"]=S["Glute Bridges"];S["Leg Swings"]=S["Reverse Lunges"];return S[name]||`<svg viewBox="0 0 100 120" width="100" height="120"><circle cx="50" cy="16" r="8" fill="none" stroke="${c}" stroke-width="${w}" opacity="${o}"/><line x1="50" y1="24" x2="50" y2="60" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/><line x1="50" y1="36" x2="30" y2="50" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/><line x1="50" y1="36" x2="70" y2="50" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/><line x1="50" y1="60" x2="38" y2="95" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/><line x1="50" y1="60" x2="62" y2="95" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/></svg>`;}
+
 const TEMPLATES={
 circuit:{id:"circuit",title:"15 MIN CIRCUIT",subtitle:"HIGH INTENSITY · FULL BODY · NO EQUIPMENT",emoji:"⚡",
 targets:[{area:"Full Body",icon:"💥"},{area:"Cardio",icon:"❤️‍🔥"},{area:"Strength",icon:"💪"}],
@@ -52,12 +62,12 @@ warmup:{duration:120,exercises:[
 {name:"Hip Circles",reps:20,repLabel:"seconds",icon:"🔃"},
 {name:"Leg Swings",reps:20,repLabel:"seconds",icon:"🦵"}],voiceIntro:"Warm up! 2 minutes."},
 exercises:[
-{name:"Squats",reps:15,repLabel:"reps",duration:40,icon:"🏋️"},
-{name:"Push-ups",reps:10,repLabel:"reps",duration:40,icon:"💪"},
-{name:"Mountain Climbers",reps:20,repLabel:"reps, 10 each side",duration:40,icon:"⛰️"},
-{name:"Reverse Lunges",reps:12,repLabel:"reps, 6 each side",duration:40,icon:"🦵"},
-{name:"Plank Hold",reps:30,repLabel:"seconds hold",duration:40,icon:"🧘"}],
-rounds:3,restBetween:20,restRound:60,
+{name:"Squats",reps:15,repLabel:"reps",duration:40,icon:"🏋️",sides:false},
+{name:"Push-ups",reps:10,repLabel:"reps",duration:40,icon:"💪",sides:false},
+{name:"Mountain Climbers",reps:10,repLabel:"reps each side",duration:40,icon:"⛰️",sides:true,perSide:10},
+{name:"Reverse Lunges",reps:6,repLabel:"reps each side",duration:40,icon:"🦵",sides:true,perSide:6},
+{name:"Plank Hold",reps:30,repLabel:"seconds hold",duration:40,icon:"🧘",sides:false}],
+rounds:3,restBetween:15,restRound:60,
 colors:{work:"#FF5733",rest:"#2ECC71",warmup:"#F39C12",accent:"#3498DB"},
 bgWork:"linear-gradient(160deg,#1a0a0a,#2d0e0e 40%,#1a0a0a)",
 bgRest:"linear-gradient(160deg,#0a1a0e,#0e2d14 40%,#0a1a0e)",
@@ -75,15 +85,15 @@ warmup:{duration:90,exercises:[
 {name:"Ankle Rolls",reps:10,repLabel:"seconds each foot",icon:"🦶"},
 {name:"Cat-Cow Stretch",reps:20,repLabel:"seconds",icon:"🐱"}],voiceIntro:"Warm up! 90 seconds. Nice and easy."},
 exercises:[
-{name:"Standing March",reps:30,repLabel:"seconds",duration:35,icon:"🚶‍♀️"},
-{name:"Glute Bridges",reps:15,repLabel:"reps",duration:35,icon:"🍑"},
-{name:"Side-Lying Leg Lifts",reps:12,repLabel:"reps each side",duration:35,icon:"🦵"},
-{name:"Donkey Kicks",reps:12,repLabel:"reps each side",duration:35,icon:"🐴"},
-{name:"Flutter Kicks",reps:20,repLabel:"reps",duration:35,icon:"🦋"},
-{name:"Sumo Squat Pulses",reps:15,repLabel:"reps",duration:35,icon:"🧘‍♀️"},
-{name:"Dead Bug",reps:10,repLabel:"reps each side",duration:35,icon:"🐛"},
-{name:"Fire Hydrants",reps:12,repLabel:"reps each side",duration:35,icon:"🔥"}],
-rounds:2,restBetween:25,restRound:45,
+{name:"Standing March",reps:30,repLabel:"seconds",duration:35,icon:"🚶‍♀️",sides:false},
+{name:"Glute Bridges",reps:15,repLabel:"reps",duration:35,icon:"🍑",sides:false},
+{name:"Side-Lying Leg Lifts",reps:12,repLabel:"reps each side",duration:35,icon:"🦵",sides:true,perSide:12},
+{name:"Donkey Kicks",reps:12,repLabel:"reps each side",duration:35,icon:"🐴",sides:true,perSide:12},
+{name:"Flutter Kicks",reps:20,repLabel:"reps",duration:35,icon:"🦋",sides:false},
+{name:"Sumo Squat Pulses",reps:15,repLabel:"reps",duration:35,icon:"🧘‍♀️",sides:false},
+{name:"Dead Bug",reps:10,repLabel:"reps each side",duration:35,icon:"🐛",sides:true,perSide:10},
+{name:"Fire Hydrants",reps:12,repLabel:"reps each side",duration:35,icon:"🔥",sides:true,perSide:12}],
+rounds:2,restBetween:15,restRound:45,
 colors:{work:"#E88DB4",rest:"#7ECEC1",warmup:"#F2C572",accent:"#A8B4E0"},
 bgWork:"linear-gradient(160deg,#1a0d14,#2d1220 40%,#1a0d14)",
 bgRest:"linear-gradient(160deg,#0d1a17,#122d26 40%,#0d1a17)",
@@ -97,15 +107,12 @@ beepFreqs:[523,659,784],countdownFreqs:[523,587,659],voiceRate:1.1}
 function calcTimes(t){
   const w=t.warmup.duration,n=t.exercises.length;
   const rw=t.exercises.reduce((s,e)=>s+e.duration,0);
-  const rr=(n-1)*t.restBetween;
-  const rt=rw+rr;
+  const rr=(n-1)*t.restBetween;const rt=rw+rr;
   const all=rt*t.rounds+(t.rounds-1)*t.restRound;
   return{warmupSec:w,oneRoundWork:rw,oneRoundRest:rr,oneRoundTotal:rt,allRoundsTotal:all,totalSec:w+all};
 }
 const fmt=s=>{const m=Math.floor(s/60),sc=s%60;return m+":"+String(sc).padStart(2,"0")};
 const fmtMin=s=>{const m=Math.floor(s/60),sc=s%60;return sc>0?m+"m "+sc+"s":m+"m"};
-const h=tag=>document.createElement(tag);
-const qs=sel=>document.querySelector(sel);
 
 // ==================== AUDIO ====================
 function doBeep(f=880,d=.15){try{const c=new(window.AudioContext||window.webkitAudioContext)(),o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=f;g.gain.value=.3;o.start();o.stop(c.currentTime+d)}catch(e){}}
@@ -113,36 +120,42 @@ function doChime(freqs){try{const c=new(window.AudioContext||window.webkitAudioC
 
 // ==================== VOICE ====================
 let voiceOn=true;
-function speak(text,urgent,rate=1.15){
-  if(!voiceOn)return;
-  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.rate=urgent?rate:.95;u.pitch=1.05;u.volume=1;u.lang="en-US";speechSynthesis.speak(u)}catch(e){}
-}
+function speak(text,urgent,rate=1.15){if(!voiceOn)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.rate=urgent?rate:.95;u.pitch=1.05;u.volume=1;u.lang="en-US";speechSynthesis.speak(u)}catch(e){}}
+
+// ==================== HISTORY (localStorage) ====================
+function getHistory(){try{return JSON.parse(localStorage.getItem("ft_history")||"[]")}catch(e){return[]}}
+function saveSession(data){try{const h=getHistory();h.unshift(data);if(h.length>50)h.length=50;localStorage.setItem("ft_history",JSON.stringify(h))}catch(e){}}
+function clearHistory(){try{localStorage.removeItem("ft_history")}catch(e){}}
 
 // ==================== STATE ====================
 let tpl=null,phase="home",round=1,exIdx=0,warmupExIdx=0,timeLeft=0,totalElapsed=0,paused=false;
 let currentExTime=0,currentRoundTime=0;
 let exSplits=[],roundSplits=[];
-let iv=null;
+let iv=null,prevPhase="";
+// Side tracking: "left"|"right"|null
+let currentSide=null,sideTimeLeft=0;
 
 // ==================== SVG RING ====================
 function ringSVG(pct,size,sw,color){
-  const r=(size-sw)/2,c=2*Math.PI*r,off=c*(1-pct);
+  const r=(size-sw)/2,c=2*Math.PI*r,off=c*(1-Math.max(0,Math.min(1,pct)));
   return`<svg width="${size}" height="${size}" style="transform:rotate(-90deg)"><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="${sw}"/><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${color}" stroke-width="${sw}" stroke-dasharray="${c}" stroke-dashoffset="${off}" stroke-linecap="round" style="transition:stroke-dashoffset .4s ease"/></svg>`;
 }
 
 // ==================== RENDER ====================
-const app=qs("#app");
+const app=document.querySelector("#app");
 
 function render(){
-  if(phase==="home") return renderHome();
-  if(phase==="idle") return renderIdle();
-  if(phase==="done") return renderDone();
-  if(phase==="splits") return renderSplits();
+  if(phase==="home")return renderHome();
+  if(phase==="idle")return renderIdle();
+  if(phase==="done")return renderDone();
+  if(phase==="splits")return renderSplits();
+  if(phase==="history")return renderHistory();
   return renderActive();
 }
 
 function renderHome(){
   let html=`<div class="screen" style="background:linear-gradient(160deg,#0a0a12,#12101e 40%,#0a0a12)">
+  <div class="topbar"><div></div><button class="hist-btn" onclick="showHistory()" style="background:rgba(255,255,255,.08);color:#aaa;display:flex;align-items:center;height:38px;padding:0 14px;border-radius:10px;font-size:12px;letter-spacing:1px">📊 HISTORY</button></div>
   <div style="font-size:40px;margin-bottom:8px">🏠</div>
   <h1 style="font-size:20px;font-weight:800;letter-spacing:3px;text-transform:uppercase;margin-bottom:4px">WORKOUT TIMER</h1>
   <p style="font-size:12px;color:#666;letter-spacing:1px;margin-bottom:32px">CHOOSE YOUR WORKOUT</p>`;
@@ -215,7 +228,7 @@ function renderIdle(){
     </div>
     <div style="text-align:left;max-width:300px;margin:0 auto 20px">
       <div style="display:flex;justify-content:space-between;margin:12px 0 6px"><span style="font-size:11px;color:${t.colors.work};letter-spacing:2px;font-weight:800">WORKOUT × ${t.rounds}</span><span style="font-size:10px;color:#555">${fmtMin(ti.oneRoundTotal)} / round</span></div>
-      ${EX.map((ex,i)=>`<div style="display:flex;align-items:center;gap:10px;padding:6px 0;${i<EX.length-1?'border-bottom:1px solid rgba(255,255,255,.04)':''}"><span style="font-size:18px;width:26px;text-align:center">${ex.icon}</span><div style="flex:1"><div style="font-size:13px;font-weight:700">${ex.name}</div><div style="font-size:10px;color:#666">${ex.reps} ${ex.repLabel}</div></div><span style="font-size:10px;color:#555">${ex.duration}s</span></div>`).join("")}
+      ${EX.map((ex,i)=>`<div style="display:flex;align-items:center;gap:10px;padding:6px 0;${i<EX.length-1?'border-bottom:1px solid rgba(255,255,255,.04)':''}"><span style="font-size:18px;width:26px;text-align:center">${ex.icon}</span><div style="flex:1"><div style="font-size:13px;font-weight:700">${ex.name}${ex.sides?' <span style="font-size:9px;color:#888">L+R</span>':''}</div><div style="font-size:10px;color:#666">${ex.sides?ex.perSide+' each side':ex.reps+' '+ex.repLabel}</div></div><span style="font-size:10px;color:#555">${ex.duration}s</span></div>`).join("")}
       <div style="display:flex;justify-content:space-between;padding:8px 0;margin-top:4px;border-top:1px solid rgba(255,255,255,.06)"><span style="font-size:10px;color:#888;letter-spacing:1px">Rest between exercises</span><span style="font-size:10px;color:${t.colors.rest}">${t.restBetween}s</span></div>
       <div style="display:flex;justify-content:space-between;padding:4px 0"><span style="font-size:10px;color:#888;letter-spacing:1px">Rest between rounds</span><span style="font-size:10px;color:${t.colors.rest}">${t.restRound}s</span></div>
     </div>
@@ -234,7 +247,7 @@ function renderActive(){
   let info="";
   if(phase==="warmup"){
     const we=t.warmup.exercises[warmupExIdx];
-    info=`<div style="font-size:32px;margin:4px 0">${we?.icon||""}</div>
+    info=`<div class="ex-fig">${exFigure(we?.name||"",col)}</div>
     <h2 style="font-size:18px;font-weight:800;letter-spacing:1px">${we?.name||""}</h2>
     <div style="display:flex;justify-content:center;gap:6px;margin-top:6px;flex-wrap:wrap">
       <span class="pill">${we?.reps} ${we?.repLabel}</span>
@@ -242,16 +255,24 @@ function renderActive(){
     </div>`;
   } else if(phase==="exercise"){
     const ex=EX[exIdx];
-    info=`<div style="font-size:36px;margin:4px 0">${ex.icon}</div>
+    let sideInfo="";
+    if(ex.sides&&currentSide){
+      const sideCol=currentSide==="left"?"#5DADE2":"#F39C12";
+      const sideLabel=currentSide==="left"?"◀ LEFT SIDE":"RIGHT SIDE ▶";
+      sideInfo=`<div class="side-indicator" style="background:${sideCol}22;color:${sideCol};border:1px solid ${sideCol}44">${sideLabel}</div>
+      <div style="margin-top:4px"><span class="pill" style="color:${sideCol}">${ex.perSide} reps · ${fmt(sideTimeLeft)}</span></div>`;
+    }
+    info=`<div class="ex-fig">${exFigure(ex.name,col)}</div>
     <h2 style="font-size:20px;font-weight:800;letter-spacing:1px">${ex.name}</h2>
+    ${sideInfo}
     <div style="display:flex;justify-content:center;gap:8px;margin-top:6px;flex-wrap:wrap">
-      <span class="pill">${ex.reps} ${ex.repLabel}</span>
+      <span class="pill">${ex.sides?ex.perSide+' each side':ex.reps+' '+ex.repLabel}</span>
       <span class="pill" style="color:${t.colors.warmup}">SPLIT ${fmt(currentExTime)}</span>
     </div>`;
   } else if(phase==="rest"){
     const nx=EX[exIdx+1];
     info=`<p style="font-size:14px;color:#aaa;margin:8px 0">Next: ${nx?.icon} ${nx?.name}</p>
-    <span class="pill">${nx?.reps} ${nx?.repLabel}</span>`;
+    <span class="pill">${nx?.sides?nx.perSide+' each side':nx?.reps+' '+nx?.repLabel}</span>`;
   } else if(phase==="roundRest"){
     info=`<p style="font-size:14px;color:#aaa;margin:8px 0">Get ready for Round ${round+1}</p>`;
   }
@@ -267,11 +288,14 @@ function renderActive(){
 
   const phaseLabel=phase==="warmup"?"WARM UP":phase==="exercise"?"WORK":phase==="rest"?"REST":"ROUND REST";
 
-  let splits="";
+  let splitDisplay="";
   if(phase!=="warmup"){
-    splits=`<div style="text-align:center"><div style="font-size:10px;color:#666;letter-spacing:1px">ROUND</div><div style="font-size:16px;font-weight:700;color:${t.colors.warmup}">${fmt(currentRoundTime)}</div></div><div style="width:1px;background:rgba(255,255,255,.1)"></div>`;
+    splitDisplay=`<div style="text-align:center"><div style="font-size:10px;color:#666;letter-spacing:1px">ROUND</div><div style="font-size:16px;font-weight:700;color:${t.colors.warmup}">${fmt(currentRoundTime)}</div></div><div style="width:1px;background:rgba(255,255,255,.1)"></div>`;
   }
-  splits+=`<div style="text-align:center"><div style="font-size:10px;color:#666;letter-spacing:1px">TOTAL</div><div style="font-size:16px;font-weight:700;color:${t.colors.rest}">${fmt(totalElapsed)}</div></div>`;
+  splitDisplay+=`<div style="text-align:center"><div style="font-size:10px;color:#666;letter-spacing:1px">TOTAL</div><div style="font-size:16px;font-weight:700;color:${t.colors.rest}">${fmt(totalElapsed)}</div></div>`;
+
+  // Skip button label
+  const skipLabel=phase==="rest"||phase==="roundRest"?"SKIP REST":phase==="exercise"?"SKIP EX":"SKIP";
 
   app.innerHTML=`<div class="screen" style="background:${bg}">
   <div class="topbar"><div style="display:flex;gap:8px"><button class="back-btn" onclick="resetTimer()">←</button><button class="splits-btn" onclick="showSplits()" style="border-radius:${t.btnRadius}">SPLITS</button></div>
@@ -288,10 +312,11 @@ function renderActive(){
       </div></div>
     </div>
     <div class="dots">${dots}</div>
-    <div style="display:flex;justify-content:center;gap:16px;margin-bottom:16px">${splits}</div>
+    <div style="display:flex;justify-content:center;gap:16px;margin-bottom:16px">${splitDisplay}</div>
     <div class="controls">
       <button onclick="togglePause()" style="background:${paused?col:'rgba(255,255,255,.08)'};border-radius:${t.btnRadius}">${paused?"RESUME":"PAUSE"}</button>
-      <button onclick="resetTimer()" style="background:rgba(255,255,255,.05);color:#666;border-radius:${t.btnRadius}">STOP</button>
+      <button class="skip-btn" onclick="skipCurrent()" style="border-radius:${t.btnRadius}">${skipLabel}</button>
+      <button onclick="resetTimer()" style="background:rgba(255,255,255,.05);color:#666;border-radius:${t.btnRadius};padding:10px 16px">STOP</button>
     </div>
   </div></div>`;
 }
@@ -309,8 +334,9 @@ function renderDone(){
     <p style="font-size:36px;font-weight:800;color:${t.colors.rest};margin:12px 0">${fmt(totalElapsed)}</p>
     <p style="font-size:12px;color:#888;letter-spacing:1px;margin-bottom:16px">TOTAL TIME</p>
     <div style="max-width:280px;margin:0 auto 24px">${roundRows}</div>
-    <div style="display:flex;gap:12px;justify-content:center">
+    <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
       <button onclick="showSplits()" style="background:rgba(255,255,255,.08);color:#aaa;padding:12px 24px;font-size:13px;font-weight:700;letter-spacing:2px;text-transform:uppercase;border-radius:${t.btnRadius}">DETAILS</button>
+      <button onclick="showHistory()" style="background:rgba(255,255,255,.08);color:#aaa;padding:12px 24px;font-size:13px;font-weight:700;letter-spacing:2px;text-transform:uppercase;border-radius:${t.btnRadius}">📊 HISTORY</button>
       <button onclick="phase='idle';render()" style="background:transparent;color:#888;border:1px solid #444;padding:12px 24px;font-size:13px;font-weight:700;letter-spacing:2px;text-transform:uppercase;border-radius:${t.btnRadius}">RESTART</button>
     </div>
   </div></div>`;
@@ -324,11 +350,15 @@ function renderSplits(){
   roundSplits.forEach(rs=>{
     content+=`<div style="margin-bottom:20px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid rgba(255,255,255,.1)"><span style="font-size:13px;font-weight:800;color:${t.colors.work};letter-spacing:2px">ROUND ${rs.round}</span><span style="font-size:13px;font-weight:700;color:#fff">${fmt(rs.time)}</span></div>`;
     rs.exercises.forEach((ex,ei)=>{
-      content+=`<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0 6px 12px"><div style="display:flex;align-items:center;gap:8px"><span style="font-size:16px">${EX[ei]?.icon||""}</span><span style="font-size:12px;color:#ccc">${ex.name}</span></div><span style="font-size:12px;font-weight:700;color:${t.colors.warmup}">${fmt(ex.time)}</span></div>`;
+      let sideInfo="";
+      if(ex.leftTime!==undefined){
+        sideInfo=`<div style="font-size:10px;color:#888;padding-left:28px;margin-top:2px">◀ L ${fmt(ex.leftTime)} · R ${fmt(ex.rightTime)} ▶</div>`;
+      }
+      content+=`<div style="padding:6px 0 6px 12px"><div style="display:flex;justify-content:space-between;align-items:center"><div style="display:flex;align-items:center;gap:8px"><span style="font-size:16px">${EX[ei]?.icon||""}</span><span style="font-size:12px;color:#ccc">${ex.name}</span></div><span style="font-size:12px;font-weight:700;color:${t.colors.warmup}">${fmt(ex.time)}</span></div>${sideInfo}</div>`;
     });
     content+=`</div>`;
   });
-  if(!roundSplits.length) content+=`<p style="color:#555;font-size:13px;text-align:center">No splits recorded yet.</p>`;
+  if(!roundSplits.length)content+=`<p style="color:#555;font-size:13px;text-align:center">No splits recorded yet.</p>`;
 
   app.innerHTML=`<div class="splits-overlay"><div class="splits-inner">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
@@ -337,24 +367,62 @@ function renderSplits(){
     </div>${content}</div></div>`;
 }
 
+function renderHistory(){
+  const hist=getHistory();
+  let content="";
+  if(hist.length===0){
+    content=`<p style="color:#555;font-size:13px;text-align:center;margin-top:20px">No workout history yet. Complete a workout to see it here.</p>`;
+  } else {
+    hist.forEach((h,i)=>{
+      const d=new Date(h.date);
+      const dateStr=d.toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"});
+      const timeStr=d.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"});
+      content+=`<div style="background:rgba(255,255,255,.04);border-radius:8px;padding:14px;margin-bottom:12px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <div><span style="font-size:18px;margin-right:8px">${h.emoji||"⚡"}</span><span style="font-size:13px;font-weight:700;color:#fff">${h.template}</span></div>
+          <span style="font-size:22px;font-weight:800;color:#2ECC71">${fmt(h.totalTime)}</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:10px;color:#888">
+          <span>${dateStr} · ${timeStr}</span>
+          <span>${h.rounds} rounds · ${h.exercises} exercises</span>
+        </div>
+        ${h.roundTimes?`<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">${h.roundTimes.map((rt,ri)=>`<span class="pill" style="color:#F39C12">R${ri+1} ${fmt(rt)}</span>`).join("")}</div>`:""}
+      </div>`;
+    });
+  }
+
+  app.innerHTML=`<div class="history-overlay"><div class="history-inner">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+      <h2 style="font-size:16px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:#fff">📊 HISTORY</h2>
+      <div style="display:flex;gap:8px">
+        ${hist.length>0?`<button onclick="if(confirm('Clear all history?')){clearHistory();renderHistory()}" style="background:rgba(255,100,100,.15);color:#ff6b6b;padding:6px 12px;font-size:10px;border-radius:6px;letter-spacing:1px">CLEAR</button>`:""}
+        <button onclick="closeHistory()" style="background:none;color:#888;font-size:24px">✕</button>
+      </div>
+    </div>
+    ${content}</div></div>`;
+}
+
 // ==================== ACTIONS ====================
-let prevPhase="";
 window.selectTpl=function(k){tpl=TEMPLATES[k];phase="idle";render()};
-window.goHome=function(){clearInterval(iv);speechSynthesis.cancel();tpl=null;phase="home";round=1;exIdx=0;warmupExIdx=0;timeLeft=0;totalElapsed=0;paused=false;exSplits=[];roundSplits=[];currentExTime=0;currentRoundTime=0;render()};
+window.goHome=function(){clearInterval(iv);speechSynthesis.cancel();tpl=null;phase="home";round=1;exIdx=0;warmupExIdx=0;timeLeft=0;totalElapsed=0;paused=false;exSplits=[];roundSplits=[];currentExTime=0;currentRoundTime=0;currentSide=null;sideTimeLeft=0;render()};
 window.toggleVoice=function(){voiceOn=!voiceOn;if(!voiceOn)speechSynthesis.cancel();render()};
 window.showSplits=function(){prevPhase=phase;phase="splits";render()};
 window.closeSplits=function(){phase=prevPhase||"idle";render()};
+window.showHistory=function(){prevPhase=phase||"home";phase="history";render()};
+window.closeHistory=function(){phase=prevPhase||"home";render()};
+window.renderHistory=renderHistory;
 
 window.startWorkout=function(){
   phase="warmup";round=1;exIdx=0;warmupExIdx=0;
   timeLeft=tpl.warmup.duration;totalElapsed=0;paused=false;
   exSplits=[];roundSplits=[];currentExTime=0;currentRoundTime=0;
+  currentSide=null;sideTimeLeft=0;
   const w=tpl.warmup;
   speak(`${w.voiceIntro} ${w.exercises[0].name}. ${w.exercises[0].reps} ${w.exercises[0].repLabel}.`,false,tpl.voiceRate);
   render();startTick();
 };
 
-window.resetTimer=function(){clearInterval(iv);speechSynthesis.cancel();phase="idle";round=1;exIdx=0;warmupExIdx=0;timeLeft=0;totalElapsed=0;paused=false;render()};
+window.resetTimer=function(){clearInterval(iv);speechSynthesis.cancel();phase="idle";round=1;exIdx=0;warmupExIdx=0;timeLeft=0;totalElapsed=0;paused=false;currentSide=null;sideTimeLeft=0;render()};
 
 window.togglePause=function(){
   if(paused){paused=false;speak("Resuming!",true,tpl.voiceRate);startTick();}
@@ -362,20 +430,48 @@ window.togglePause=function(){
   render();
 };
 
+window.skipCurrent=function(){
+  if(phase==="rest"||phase==="roundRest"||phase==="exercise"||phase==="warmup"){
+    timeLeft=1;// Will trigger advance on next tick
+  }
+};
+
+// Side tracking vars for split recording
+let leftSideTime=0,rightSideTime=0;
+
+function initSidesForExercise(){
+  const t=tpl,ex=t.exercises[exIdx];
+  if(ex&&ex.sides){
+    currentSide="left";
+    sideTimeLeft=Math.floor(ex.duration/2);
+    leftSideTime=0;rightSideTime=0;
+    setTimeout(()=>speak(`Left side! ${ex.perSide} reps.`,true,t.voiceRate),200);
+  } else {
+    currentSide=null;sideTimeLeft=0;
+  }
+}
+
 function advance(){
   const t=tpl,EX=t.exercises;
   if(phase==="warmup"){
     doChime(t.beepFreqs);phase="exercise";exIdx=0;timeLeft=EX[0].duration;currentExTime=0;
-    setTimeout(()=>speak(`Round 1. ${EX[0].name}. ${EX[0].reps} ${EX[0].repLabel}. Go!`,true,t.voiceRate),200);
+    initSidesForExercise();
+    if(!EX[0].sides) setTimeout(()=>speak(`Round 1. ${EX[0].name}. ${EX[0].reps} ${EX[0].repLabel}. Go!`,true,t.voiceRate),200);
+    else setTimeout(()=>speak(`Round 1. ${EX[0].name}.`,false,t.voiceRate),50);
     return;
   }
   if(phase==="exercise"){
     doChime(t.beepFreqs);
-    exSplits.push({name:EX[exIdx].name,time:currentExTime});currentExTime=0;
+    const ex=EX[exIdx];
+    const splitData={name:ex.name,time:currentExTime};
+    if(ex.sides){splitData.leftTime=leftSideTime;splitData.rightTime=rightSideTime;}
+    exSplits.push(splitData);
+    currentExTime=0;currentSide=null;sideTimeLeft=0;
     const next=exIdx+1;
     if(next<EX.length){
       phase="rest";timeLeft=t.restBetween;
-      setTimeout(()=>speak(`${EX[exIdx].name} done! Rest ${t.restBetween} seconds. Next: ${EX[next].name}, ${EX[next].reps} ${EX[next].repLabel}.`,false,t.voiceRate),200);
+      const nx=EX[next];
+      setTimeout(()=>speak(`${ex.name} done! Rest ${t.restBetween} seconds. Next: ${nx.name}, ${nx.sides?nx.perSide+' reps each side':nx.reps+' '+nx.repLabel}.`,false,t.voiceRate),200);
     } else if(round<t.rounds){
       roundSplits.push({round,time:currentRoundTime,exercises:[...exSplits]});exSplits=[];currentRoundTime=0;
       phase="roundRest";timeLeft=t.restRound;
@@ -383,6 +479,14 @@ function advance(){
     } else {
       roundSplits.push({round,time:currentRoundTime,exercises:[...exSplits]});exSplits=[];currentRoundTime=0;
       phase="done";clearInterval(iv);
+      // Save to history
+      saveSession({
+        date:new Date().toISOString(),
+        template:t.title,emoji:t.emoji,
+        totalTime:totalElapsed,
+        rounds:t.rounds,exercises:t.exercises.length,
+        roundTimes:roundSplits.map(r=>r.time)
+      });
       setTimeout(()=>speak("Workout complete! Amazing job!",true,t.voiceRate),200);
     }
     return;
@@ -390,12 +494,15 @@ function advance(){
   if(phase==="rest"){
     doChime(t.beepFreqs);const next=exIdx+1;
     phase="exercise";exIdx=next;timeLeft=EX[next].duration;currentExTime=0;
-    setTimeout(()=>speak(`${EX[next].name}. ${EX[next].reps} ${EX[next].repLabel}. Go!`,true,t.voiceRate),200);
+    initSidesForExercise();
+    if(!EX[next].sides) setTimeout(()=>speak(`${EX[next].name}. ${EX[next].reps} ${EX[next].repLabel}. Go!`,true,t.voiceRate),200);
     return;
   }
   if(phase==="roundRest"){
     doChime(t.beepFreqs);round++;exIdx=0;phase="exercise";timeLeft=EX[0].duration;currentExTime=0;currentRoundTime=0;
-    setTimeout(()=>speak(`Round ${round}! ${EX[0].name}. ${EX[0].reps} ${EX[0].repLabel}. Let's go!`,true,t.voiceRate),200);
+    initSidesForExercise();
+    if(!EX[0].sides) setTimeout(()=>speak(`Round ${round}! ${EX[0].name}. ${EX[0].reps} ${EX[0].repLabel}. Let's go!`,true,t.voiceRate),200);
+    else setTimeout(()=>speak(`Round ${round}! ${EX[0].name}.`,false,t.voiceRate),50);
   }
 }
 
@@ -404,7 +511,22 @@ function startTick(){
   iv=setInterval(()=>{
     if(paused)return;
     timeLeft--;totalElapsed++;
-    if(phase==="exercise"){currentExTime++;currentRoundTime++;}
+    if(phase==="exercise"){
+      currentExTime++;currentRoundTime++;
+      // Side tracking
+      if(currentSide==="left"){
+        leftSideTime++;sideTimeLeft--;
+        if(sideTimeLeft<=0){
+          currentSide="right";
+          const ex=tpl.exercises[exIdx];
+          sideTimeLeft=ex.duration-Math.floor(ex.duration/2);
+          doBeep(1100,.12);
+          speak(`Switch! Right side! ${ex.perSide} reps.`,true,tpl.voiceRate);
+        }
+      } else if(currentSide==="right"){
+        rightSideTime++;sideTimeLeft--;
+      }
+    }
     else if(phase==="rest"||phase==="roundRest"){currentRoundTime++;}
 
     // Warmup exercise cycling
@@ -422,7 +544,7 @@ function startTick(){
     else if(timeLeft===2){doBeep(tpl.countdownFreqs[1],.1);speak("2",true,tpl.voiceRate);}
     else if(timeLeft===1){doBeep(tpl.countdownFreqs[2],.1);speak("1",true,tpl.voiceRate);}
 
-    if(phase==="exercise"&&tpl){
+    if(phase==="exercise"&&tpl&&!tpl.exercises[exIdx]?.sides){
       const half=Math.floor(tpl.exercises[exIdx].duration/2)+1;
       if(timeLeft===half)speak("Halfway! Keep going!",false,tpl.voiceRate);
     }
@@ -435,7 +557,7 @@ function startTick(){
 // ==================== INIT ====================
 render();
 
-// Wake lock to keep screen on during workout
+// Wake lock
 let wakeLock=null;
 async function requestWake(){try{wakeLock=await navigator.wakeLock.request("screen")}catch(e){}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&phase!=="home"&&phase!=="idle"&&phase!=="done")requestWake()});
